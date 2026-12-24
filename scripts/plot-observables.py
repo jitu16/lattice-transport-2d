@@ -66,11 +66,11 @@ def main() -> None:
         None.
 
     Outputs:
-        Generates plots/observables.png and renders the matplotlib figure.
+        Generates plots/observables.pdf and renders the matplotlib figure.
     """
     Path("plots").mkdir(parents=True, exist_ok=True)
     df = load_observables("data/observables.csv")
-    plot_observables(df, output_path="plots/observables.png")
+    plot_observables(df, output_path="plots/observables.pdf")
 
 
 if __name__ == "__main__":
