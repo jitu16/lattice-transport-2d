@@ -428,7 +428,7 @@ fn main() {
         l: 64,
         steps: 500,
         n_imp: 0.05,
-        n_w_per_dir: 0.25,
+        n_w_per_dir: 0.15,
         p_back: 0.25,
         p_turn: 0.5,
         p_u: 0.0,

@@ -54,7 +54,7 @@ def plot_observables(df: pd.DataFrame, output_path: str = "observables.png") -> 
     axes[2].grid(True, alpha=0.3)
 
     plt.tight_layout()
-    plt.savefig(output_path, dpi=150)
+    plt.savefig(output_path)
     plt.show()
 
 
