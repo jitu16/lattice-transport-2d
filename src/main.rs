@@ -9,6 +9,7 @@ struct SimParams {
     n_imp: f64,
     n_w_per_dir: f64,
     p_back: f64,
+    p_fwd: f64,
     p_turn: f64,
     p_u: f64,
     seed: u64,
@@ -206,20 +207,22 @@ fn initialize_walkers(l: usize, n_w_per_dir: f64, rng: &mut Rng) -> Vec<Walker> 
 /// Inputs:
 /// - `walker`: Mutable reference to the walker at the impurity site.
 /// - `p_back`: Backscattering probability; remaining probability is split equally among the other 3 directions.
+/// - `p_fwd`: Forward probability; remaining probability is split equally among the other 2 directions.
 /// - `rng`: Mutable RNG reference.
 ///
 /// Outputs:
 /// - Updates `walker.dir` in place.
-fn scatter_impurity(walker: &mut Walker, p_back: f64, rng: &mut Rng) {
+fn scatter_impurity(walker: &mut Walker, p_back: f64, p_fwd: f64, rng: &mut Rng) {
     let r = rng.next_f64();
+    let d = walker.dir;
+
     if r < p_back {
-        walker.dir = opposite_dir(walker.dir);
+        walker.dir = opposite_dir(d);
+    } else if r < p_back + p_fwd {
+        walker.dir = d;
     } else {
-        let p_other = (1.0 - p_back) / 3.0;
-        let d = walker.dir;
-        if r < p_back + p_other {
-            walker.dir = d;
-        } else if r < p_back + 2.0 * p_other {
+        let p_other = (1.0 - p_back - p_fwd) / 2.0;
+        if r < p_back + p_fwd + p_other {
             walker.dir = (d + 1) & 3;
         } else {
             walker.dir = (d + 3) & 3;
@@ -314,7 +317,7 @@ fn resolve_collisions(
         }
         if is_impurity[site] {
             for &idx in bucket.iter() {
-                scatter_impurity(&mut walkers[idx], params.p_back, rng);
+                scatter_impurity(&mut walkers[idx], params.p_back, params.p_fwd, rng);
             }
         } else if bucket.len() >= 2 {
             rng.shuffle(bucket);
@@ -371,6 +374,39 @@ fn compute_observables(step: usize, walkers: &[Walker]) -> Observables {
     }
 }
 
+/// Validates that simulation parameters are physically and numerically well-defined.
+///
+/// Inputs:
+/// - `params`: Reference to simulation configuration parameters.
+///
+/// Outputs:
+/// - Panics with a descriptive message if any constraint is violated.
+fn validate_params(params: &SimParams) {
+    assert!(params.l > 0, "Lattice size l must be positive");
+    assert!(params.n_w_per_dir > 0.0, "n_w_per_dir must be positive");
+    assert!(
+        (0.0..=1.0).contains(&params.n_imp),
+        "n_imp ({}) must be in [0.0, 1.0]",
+        params.n_imp
+    );
+    assert!(
+        params.p_back >= 0.0 && params.p_fwd >= 0.0 && params.p_back + params.p_fwd <= 1.0,
+        "p_back ({}) + p_fwd ({}) must be in [0.0, 1.0]",
+        params.p_back,
+        params.p_fwd
+    );
+    assert!(
+        (0.0..=1.0).contains(&params.p_turn),
+        "p_turn ({}) must be in [0.0, 1.0]",
+        params.p_turn
+    );
+    assert!(
+        (0.0..=1.0).contains(&params.p_u),
+        "p_u ({}) must be in [0.0, 1.0]",
+        params.p_u
+    );
+}
+
 /// Runs the full simulation and writes per-step observables to a CSV file.
 ///
 /// Inputs:
@@ -379,6 +415,8 @@ fn compute_observables(step: usize, walkers: &[Walker]) -> Observables {
 /// Outputs:
 /// - Returns `Ok(())` on success or an `std::io::Error` if file writing fails.
 fn run_simulation(params: &SimParams) -> std::io::Result<()> {
+    validate_params(params);
+
     let mut rng = Rng::new(params.seed);
     let is_impurity = initialize_impurities(params.l, params.n_imp, &mut rng);
     let mut walkers = initialize_walkers(params.l, params.n_w_per_dir, &mut rng);
@@ -425,12 +463,13 @@ fn run_simulation(params: &SimParams) -> std::io::Result<()> {
 /// - Executes `run_simulation` and panics if an I/O error occurs.
 fn main() {
     let params = SimParams {
-        l: 64,
-        steps: 500,
+        l: 128,
+        steps: 5000,
         n_imp: 0.05,
         n_w_per_dir: 0.15,
         p_back: 0.25,
-        p_turn: 0.5,
+        p_fwd: 0.25,
+        p_turn: 0.0,
         p_u: 0.0,
         seed: 42,
         output_path: "data/observables.csv",
